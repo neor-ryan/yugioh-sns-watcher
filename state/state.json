@@ -10,6 +10,12 @@
     }
   },
   "site_seen_ids": [
+    "https://www.yugioh-card.com/japan/event/limitregulation/?list=202701",
+    "https://www.yugioh-card.com/japan/revision/#rc05050",
+    "https://www.yugioh-card.com/japan/revision/#rc05051",
+    "https://www.yugioh-card.com/japan/revision/#rc05052",
+    "https://www.yugioh-card.com/japan/revision/#rc05054",
+    "https://www.yugioh-card.com/japan/revision/#rc05066",
     "https://www.konami.com/yugioh/worldchampionship/2026/ja/",
     "https://www.yugioh-card.com/japan/event/limitregulation/?list=202607",
     "https://www.yugioh-card.com/japan/information/retailer/",
@@ -154,5 +160,5 @@
       "qv6D1NV5V6Y": "2026-12-20"
     }
   },
-  "last_run": "2026-12-21T01:17:55+00:00"
+  "last_run": "2026-12-21T02:14:46+00:00"
 }
