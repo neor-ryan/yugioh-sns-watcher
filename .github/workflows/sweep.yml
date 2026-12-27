@@ -38,6 +38,8 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          STAFF_DISPATCH_REPO: ${{ secrets.STAFF_DISPATCH_REPO }}
+          STAFF_REPO_TOKEN: ${{ secrets.STAFF_REPO_TOKEN }}
           PROMO_NOW: ${{ inputs.promo_now }}
         run: |
           if [ "$PROMO_NOW" = "true" ]; then python src/main.py --mode promo; else python src/main.py --mode sweep; fi

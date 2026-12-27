@@ -1,8 +1,10 @@
 """Discord Webhook への通知。"""
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
+import re
 import time
 from urllib.parse import quote
 
@@ -110,9 +112,57 @@ def send(payload: dict, settings: dict, webhook_env: str = "DISCORD_WEBHOOK_URL"
     raise RuntimeError("Discord への送信がレート制限で失敗しました")
 
 
+def _safe_item_id(raw_id: str) -> str:
+    """ファイル名やIDとして安全な短い文字列にする。"""
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", raw_id):
+        return raw_id
+    return hashlib.sha256(raw_id.encode("utf-8")).hexdigest()[:16]
+
+
+def dispatch_staff_inbox(payload: dict) -> bool:
+    """環境変数が揃っている場合のみ repository_dispatch(sns-draft) を送る。失敗しても例外を出さない。"""
+    repo = os.environ.get("STAFF_DISPATCH_REPO", "").strip()
+    token = os.environ.get("STAFF_REPO_TOKEN", "").strip()
+    if not repo or not token:
+        return False
+    url = f"https://api.github.com/repos/{repo}/dispatches"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        resp = requests.post(
+            url,
+            headers=headers,
+            json={"event_type": "sns-draft", "client_payload": payload},
+            timeout=10,
+        )
+        if not (200 <= resp.status_code < 300):
+            log.warning("staff dispatch failed: HTTP %s %s", resp.status_code, resp.text[:200])
+            return False
+        return True
+    except Exception as exc:
+        log.warning("staff dispatch error: %s", exc)
+        return False
+
+
 def notify_item(item: Item, result: DraftResult, settings: dict) -> None:
     for chunk in _chunk_embeds(build_embeds(item, result, settings)):
         send({"embeds": chunk}, settings)
+    raw_id = item.id or item.url
+    dispatch_staff_inbox(
+        {
+            "kind": "news",
+            "id": f"news_{_safe_item_id(raw_id)}",
+            "category": result.category,
+            "importance": str(result.importance),
+            "summary": result.summary,
+            "source_url": item.url,
+            "points": list(result.points or []),
+            "draft_text": result.drafts[0].text if result.drafts else "",
+        }
+    )
 
 
 PROMO_COLOR = 0x9B59B6
@@ -157,6 +207,18 @@ def notify_promo(video, highlight, scene_url: str, result, settings: dict) -> No
     # 宣伝は専用チャンネルへ（DISCORD_PROMO_WEBHOOK_URL が無ければメインのチャンネル）
     for chunk in _chunk_embeds(build_promo_embeds(video, highlight, scene_url, result, settings)):
         send({"embeds": chunk}, settings, webhook_env="DISCORD_PROMO_WEBHOOK_URL")
+    dispatch_staff_inbox(
+        {
+            "kind": "promo",
+            "id": f"promo_{video.id}",
+            "category": "過去動画宣伝",
+            "importance": "中",
+            "summary": video.title,
+            "source_url": scene_url,
+            "points": [f"見どころ: {result.scene}"] if getattr(result, "scene", "") else [],
+            "draft_text": result.drafts[0].text if result.drafts else "",
+        }
+    )
 
 
 def notify_raw(item: Item, settings: dict, reason: str) -> None:

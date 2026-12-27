@@ -33,6 +33,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STAFF_DISPATCH_REPO: ${{ secrets.STAFF_DISPATCH_REPO }}
+          STAFF_REPO_TOKEN: ${{ secrets.STAFF_REPO_TOKEN }}
           MINUTES: ${{ inputs.minutes }}
         run: python src/main.py --mode window ${MINUTES:+--minutes "$MINUTES"}
       - name: 状態ファイルをコミット
