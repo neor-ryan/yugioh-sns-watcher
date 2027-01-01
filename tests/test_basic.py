@@ -255,5 +255,75 @@ class ScheduleTest(unittest.TestCase):
         self.assertFalse(main.in_window(self.at(13, 17), SETTINGS))
 
 
+class SiteForbiddenTest(unittest.TestCase):
+    def make_runner(self, state):
+        runner = main.Runner.__new__(main.Runner)
+        runner.settings = SETTINGS
+        runner.args = type("A", (), {"sample": 0})()
+        runner.dry_run = False
+        runner.state = state
+        runner.errors = 0
+        return runner
+
+    def test_forbidden_is_not_an_error_and_alerts_once(self):
+        sent = []
+        orig_check, orig_send = official_site.check, notifier.send
+
+        def forbidden(state, cfg):
+            raise official_site.SiteForbidden("403 Forbidden")
+
+        official_site.check = forbidden
+        notifier.send = lambda payload, settings, **kw: sent.append(payload)
+        try:
+            runner = self.make_runner({})
+            limit = SETTINGS["site"]["forbidden_alert_after"]
+            for _ in range(limit - 1):
+                self.assertEqual(runner.check_site(), [])
+            self.assertEqual(sent, [])
+            runner.check_site()
+            self.assertEqual(len(sent), 1)
+            runner.check_site()
+            self.assertEqual(len(sent), 1)  # 同じ連続中は再送しない
+            self.assertEqual(runner.errors, 0)
+            self.assertEqual(runner.state["site_forbidden_streak"], limit + 1)
+
+            official_site.check = lambda state, cfg: []
+            runner.check_site()
+            self.assertEqual(runner.state["site_forbidden_streak"], 0)
+            self.assertFalse(runner.state["site_forbidden_alerted"])
+        finally:
+            official_site.check, notifier.send = orig_check, orig_send
+
+    def test_other_errors_still_count(self):
+        orig_check = official_site.check
+
+        def broken(state, cfg):
+            raise RuntimeError("timeout")
+
+        official_site.check = broken
+        try:
+            runner = self.make_runner({})
+            runner.check_site()
+            self.assertEqual(runner.errors, 1)
+        finally:
+            official_site.check = orig_check
+
+    def test_fetch_news_raises_forbidden_on_403(self):
+        orig_get = official_site.requests.get
+
+        class Resp:
+            status_code = 403
+
+            def raise_for_status(self):
+                raise AssertionError("should not be reached")
+
+        official_site.requests.get = lambda *a, **kw: Resp()
+        try:
+            with self.assertRaises(official_site.SiteForbidden):
+                official_site.fetch_news(SETTINGS["site"])
+        finally:
+            official_site.requests.get = orig_get
+
+
 if __name__ == "__main__":
     unittest.main()

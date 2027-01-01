@@ -18,6 +18,10 @@ from . import Item
 log = logging.getLogger(__name__)
 
 
+class SiteForbidden(Exception):
+    """公式サイトが 403 を返した。GitHub Actions の一部の実行マシンだけが断られることがあり、次の回は通る。"""
+
+
 def normalize_url(href: str, base: str) -> str:
     url = urljoin(base, href.strip())
     parts = urlsplit(url)
@@ -47,6 +51,8 @@ def parse_news(html: str, base_url: str) -> list[Item]:
 def fetch_news(cfg: dict) -> list[Item]:
     url = cfg["news_url"]
     resp = requests.get(url, headers={"User-Agent": cfg["user_agent"]}, timeout=20)
+    if resp.status_code == 403:
+        raise SiteForbidden(f"403 Forbidden: {url}")
     resp.raise_for_status()
     resp.encoding = resp.apparent_encoding or "utf-8"
     items = parse_news(resp.text, url)

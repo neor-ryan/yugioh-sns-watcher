@@ -23,6 +23,10 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 定時実行と Apps Script からの起動が重なると順番待ちになる。起動時点の古いコミットではなく、
+          # 前の回が書き込んだ最新の main を取る（state.json の衝突を防ぐ）
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
