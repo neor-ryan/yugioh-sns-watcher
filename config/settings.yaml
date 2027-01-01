@@ -37,6 +37,8 @@ site:
   news_url: https://www.yugioh-card.com/japan/news/
   user_agent: "yugioh-sns-watcher/0.1 (personal notification bot)"
   seen_limit: 200
+  # 403（アクセス拒否）が何回続いたら Discord に知らせるか。1回だけの 403 は実行マシンの都合で起きるので失敗扱いにしない
+  forbidden_alert_after: 3
 
 claude:
   # 2026-10-21 に Sonnet から切り替え（料金約20分の1。本人が毎回手直しするため十分）。戻すなら claude-sonnet-5-5

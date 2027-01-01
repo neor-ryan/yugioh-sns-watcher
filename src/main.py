@@ -110,11 +110,36 @@ class Runner:
         try:
             if self.args.sample:
                 return official_site.fetch_news(cfg)[: self.args.sample]
-            return official_site.check(self.state, cfg)
+            items = official_site.check(self.state, cfg)
+        except official_site.SiteForbidden as e:
+            self.on_site_forbidden(e)
+            return []
         except Exception as e:  # ネットワーク障害などで監視全体を止めない
             log.error("公式サイトの取得に失敗: %s", e)
             self.errors += 1
             return []
+        self.state["site_forbidden_streak"] = 0
+        self.state["site_forbidden_alerted"] = False
+        return items
+
+    def on_site_forbidden(self, e: Exception) -> None:
+        """403 は実行マシンによって一時的に断られるだけのことが多いので、失敗扱いにしない。
+        続けて site.forbidden_alert_after 回断られたときだけ Discord に1通知らせる。"""
+        streak = int(self.state.get("site_forbidden_streak") or 0) + 1
+        self.state["site_forbidden_streak"] = streak
+        log.warning("公式サイトに断られました（%d 回連続）: %s", streak, e)
+        limit = int(self.settings["site"].get("forbidden_alert_after", 3))
+        if streak < limit or self.state.get("site_forbidden_alerted") or self.dry_run:
+            return
+        try:
+            notifier.send(
+                {"content": f"⚠️ 公式サイトに {streak} 回続けて断られています（403）。ニュースの監視が止まっている可能性があります。"},
+                self.settings,
+            )
+            self.state["site_forbidden_alerted"] = True
+        except Exception as ne:
+            log.error("403 のお知らせを Discord に送れませんでした: %s", ne)
+            self.errors += 1
 
     def check_x(self) -> list[Item]:
         cfg = {**self.settings["x"], "user_agent": self.settings["site"]["user_agent"]}
